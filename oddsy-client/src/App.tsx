@@ -1,5 +1,4 @@
-
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import "./App.css";
 import type { Move } from "./types/game";
 import { createGame, playMove } from "./services/gameServices";
@@ -7,63 +6,66 @@ import { verifyHmac } from "./verifyHmac";
 import SettingsDialog from "./components/SettingsDialog";
 
 function App() {
+  const playingRef = useRef(false);
+  const [isPlaying, setIsPlaying] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [moves, setMoves] = useState<Move[]>([]);
   const [gameId, setGameId] = useState<string | null>(null);
-
   const [currentHmac, setCurrentHmac] = useState<string | null>(null);
-
   const [winner, setWinner] = useState<string | null>(null);
-
   const [score, setScore] = useState({
     user: 0,
     computer: 0,
-    draws: 0
+    draws: 0,
   });
 
   useEffect(() => {
+    let ignore = false;
+
     createGame()
       .then((data) => {
+        if (ignore) return;
         setMoves(data.moves);
         setGameId(data.gameId);
         setCurrentHmac(data.hmac);
-        console.log("Game ID:", data.gameId);
       })
       .catch((error) => {
         console.error("Failed to create game:", error);
       });
+
+    return () => {
+      ignore = true;
+    };
   }, []);
 
+  async function handleMoveClick(moveId: string) {
+    if (playingRef.current || !gameId || !currentHmac) return;
 
-async function handleMoveClick(moveId: string) {
-    if (!gameId || !currentHmac) return;
+    playingRef.current = true;
+    setIsPlaying(true);
 
     try {
-        const previousHmac = currentHmac;
-        const result = await playMove(gameId, moveId);
+      const result = await playMove(gameId, moveId);
 
-        const isValid = verifyHmac(result, previousHmac);
+      if (!verifyHmac(result, currentHmac)) {
+        console.error("HMAC verification failed!");
+        return;
+      }
 
-        console.log("HMAC valid:", isValid);
-
-        if (!isValid) {
-            console.error("HMAC verification failed!");
-            return;
-        }
-
-        setCurrentHmac(result.nextHmac);
-        setWinner(result.winner);
-
-        setScore((prev) => ({
-            user: prev.user + (result.winner === "User" ? 1 : 0),
-            computer: prev.computer + (result.winner === "Computer" ? 1 : 0),
-            draws: prev.draws + (result.winner === "Draw" ? 1 : 0)
-        }));
-
+      setCurrentHmac(result.nextHmac);
+      setWinner(result.winner);
+      setScore((prev) => ({
+        user: prev.user + (result.winner === "User" ? 1 : 0),
+        computer: prev.computer + (result.winner === "Computer" ? 1 : 0),
+        draws: prev.draws + (result.winner === "Draw" ? 1 : 0),
+      }));
     } catch (error) {
-        console.error("Failed to play move:", error);
+      console.error("Failed to play move:", error);
+    } finally {
+      playingRef.current = false;
+      setIsPlaying(false);
     }
-}
+  }
 
   return (
     <main className="app">
@@ -74,12 +76,12 @@ async function handleMoveClick(moveId: string) {
 
       <section className="score">
         <h2>Score</h2>
-        
+
         <div>
           <span>You: <strong>{score.user}</strong></span>
           <span>Computer: <strong>{score.computer}</strong></span>
           <span>Draws: <strong>{score.draws}</strong></span>
-      </div>
+        </div>
       </section>
 
       {winner && (
@@ -101,7 +103,7 @@ async function handleMoveClick(moveId: string) {
               key={move.id}
               className="move-button"
               onClick={() => handleMoveClick(move.id)}
-              disabled={!gameId}
+              disabled={!gameId || !currentHmac || isPlaying}
             >
               {move.name}
             </button>
@@ -109,7 +111,7 @@ async function handleMoveClick(moveId: string) {
         </div>
       </section>
 
-      <button onClick={() => setSettingsOpen(true)}>
+      <button onClick={() => setSettingsOpen(true)} disabled={isPlaying}>
         Settings
       </button>
 
@@ -122,7 +124,6 @@ async function handleMoveClick(moveId: string) {
           onHmacChange={setCurrentHmac}
         />
       )}
-    
     </main>
   );
 }
