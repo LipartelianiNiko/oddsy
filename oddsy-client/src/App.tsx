@@ -1,0 +1,130 @@
+
+import { useEffect, useState } from "react";
+import "./App.css";
+import type { Move } from "./types/game";
+import { createGame, playMove } from "./services/gameServices";
+import { verifyHmac } from "./verifyHmac";
+import SettingsDialog from "./components/SettingsDialog";
+
+function App() {
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [moves, setMoves] = useState<Move[]>([]);
+  const [gameId, setGameId] = useState<string | null>(null);
+
+  const [currentHmac, setCurrentHmac] = useState<string | null>(null);
+
+  const [winner, setWinner] = useState<string | null>(null);
+
+  const [score, setScore] = useState({
+    user: 0,
+    computer: 0,
+    draws: 0
+  });
+
+  useEffect(() => {
+    createGame()
+      .then((data) => {
+        setMoves(data.moves);
+        setGameId(data.gameId);
+        setCurrentHmac(data.hmac);
+        console.log("Game ID:", data.gameId);
+      })
+      .catch((error) => {
+        console.error("Failed to create game:", error);
+      });
+  }, []);
+
+
+async function handleMoveClick(moveId: string) {
+    if (!gameId || !currentHmac) return;
+
+    try {
+        const previousHmac = currentHmac;
+        const result = await playMove(gameId, moveId);
+
+        const isValid = verifyHmac(result, previousHmac);
+
+        console.log("HMAC valid:", isValid);
+
+        if (!isValid) {
+            console.error("HMAC verification failed!");
+            return;
+        }
+
+        setCurrentHmac(result.nextHmac);
+        setWinner(result.winner);
+
+        setScore((prev) => ({
+            user: prev.user + (result.winner === "User" ? 1 : 0),
+            computer: prev.computer + (result.winner === "Computer" ? 1 : 0),
+            draws: prev.draws + (result.winner === "Draw" ? 1 : 0)
+        }));
+
+    } catch (error) {
+        console.error("Failed to play move:", error);
+    }
+}
+
+  return (
+    <main className="app">
+      <header className="header">
+        <h1>ODDSY</h1>
+        <p>A game of chance and strategy.</p>
+      </header>
+
+      <section className="score">
+        <h2>Score</h2>
+        
+        <div>
+          <span>You: <strong>{score.user}</strong></span>
+          <span>Computer: <strong>{score.computer}</strong></span>
+          <span>Draws: <strong>{score.draws}</strong></span>
+      </div>
+      </section>
+
+      {winner && (
+        <div className="result">
+          {winner === "User"
+            ? "You win!"
+            : winner === "Computer"
+              ? "Computer wins!"
+              : "Draw!"}
+        </div>
+      )}
+
+      <section className="game">
+        <h2>Available moves</h2>
+
+        <div className="moves">
+          {moves.map((move) => (
+            <button
+              key={move.id}
+              className="move-button"
+              onClick={() => handleMoveClick(move.id)}
+              disabled={!gameId}
+            >
+              {move.name}
+            </button>
+          ))}
+        </div>
+      </section>
+
+      <button onClick={() => setSettingsOpen(true)}>
+        Settings
+      </button>
+
+      {settingsOpen && gameId && (
+        <SettingsDialog
+          gameId={gameId}
+          moves={moves}
+          onClose={() => setSettingsOpen(false)}
+          onSave={setMoves}
+          onHmacChange={setCurrentHmac}
+        />
+      )}
+    
+    </main>
+  );
+}
+
+export default App;
