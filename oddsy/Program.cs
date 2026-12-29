@@ -24,8 +24,7 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApi();
 }
 
-app.UseCors("frontend");
-
+app.UseCors("ReactDev");
 app.UseAuthorization();
 
 app.MapControllers();
