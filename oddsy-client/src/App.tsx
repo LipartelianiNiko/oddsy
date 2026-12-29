@@ -27,9 +27,9 @@ function App() {
         if (ignore) return;
         setMoves(data.moves);
         setGameId(data.gameId);
-        console.log("game id:"+gameId)
+        console.log("game id:"+data.gameId)
         setCurrentHmac(data.hmac);
-        console.log("current HMAC:"+currentHmac)
+        console.log("current HMAC:"+data.hmac)
       })
       .catch((error) => {
         console.error("Failed to create game:", error);
