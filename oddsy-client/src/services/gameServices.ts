@@ -2,7 +2,7 @@ import axios from "axios";
 import  type {CreateGameResponse, Move, MovesResponse} from "../types/game";
 
 const api = axios.create({
-  baseURL: "http://localhost:5053",
+  baseURL: "http://oddsy.flyasp.net",
 });
 
 export async function createGame(): Promise<CreateGameResponse> {

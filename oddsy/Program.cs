@@ -11,7 +11,7 @@ builder.Services.AddCors(options =>
 {
     options.AddPolicy("ReactDev", policy =>
     {
-        policy.WithOrigins("http://localhost:5173")
+        policy.WithOrigins("https://oddsy-weld.vercel.app/")
               .AllowAnyHeader()
               .AllowAnyMethod();
     });
