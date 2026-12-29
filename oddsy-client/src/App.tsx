@@ -27,7 +27,9 @@ function App() {
         if (ignore) return;
         setMoves(data.moves);
         setGameId(data.gameId);
+        console.log("game id:"+gameId)
         setCurrentHmac(data.hmac);
+        console.log("current HMAC:"+currentHmac)
       })
       .catch((error) => {
         console.error("Failed to create game:", error);
@@ -53,6 +55,7 @@ function App() {
       }
 
       setCurrentHmac(result.nextHmac);
+      console.log("new HMAC:"+ currentHmac)
       setWinner(result.winner);
       setScore((prev) => ({
         user: prev.user + (result.winner === "User" ? 1 : 0),
