@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import "./App.css";
-import type { Move } from "./types/game";
+import type { Move, MoveResponse } from "./types/game";
 import { createGame, playMove } from "./services/gameServices";
 import { verifyHmac } from "./verifyHmac";
 import SettingsDialog from "./components/SettingsDialog";
 
 function App() {
+  const [revealedResult, setRevealedResult] = useState<MoveResponse | null>(null);
+  const [previousHmac, setPreviousHmac] = useState<string | null>(null);
   const playingRef = useRef(false);
   const [isPlaying, setIsPlaying] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -49,13 +51,19 @@ function App() {
     try {
       const result = await playMove(gameId, moveId);
 
-      if (!verifyHmac(result, currentHmac)) {
+      const isValid=verifyHmac(result, currentHmac);
+      if (!isValid) {
         console.error("HMAC verification failed!");
+        setWinner(null); 
+
         return;
       }
 
+      setPreviousHmac(currentHmac);
+      setRevealedResult(result);
       setCurrentHmac(result.nextHmac);
       console.log("new HMAC:"+ currentHmac)
+
       setWinner(result.winner);
       setScore((prev) => ({
         user: prev.user + (result.winner === "User" ? 1 : 0),
@@ -97,7 +105,9 @@ function App() {
         </div>
       )}
 
+
       <section className="game">
+        
         <h2>Available moves</h2>
 
         <div className="moves">
@@ -117,6 +127,49 @@ function App() {
       <button onClick={() => setSettingsOpen(true)} disabled={isPlaying}>
         Settings
       </button>
+
+      <div className="hmac-panel">
+        <div className="hmac-row">
+            <span>Current commitment</span>
+            <code>{currentHmac ?? "Waiting..."}</code>
+        </div>
+
+        {revealedResult && (
+            <>
+                <div className="hmac-row">
+                    <span>Previous commitment</span>
+                    <code>{previousHmac}</code>
+                </div>
+
+                <div className="hmac-row">
+                    <span>Previous reveal</span>
+                    <code>{revealedResult.hmac}</code>
+                </div>
+
+                <div className="hmac-row">
+                    <span>Revealed key</span>
+                    <code>{revealedResult.key}</code>
+                </div>
+
+                <div className="hmac-row">
+                    <span>Nonce</span>
+                    <code>{revealedResult.nonce}</code>
+                </div>
+
+                <div className="hmac-row">
+                    <span>Computer Move</span>
+                    <code>{revealedResult.computerMove.name} ID:{revealedResult.computerMove.id}</code>
+                </div>
+
+                <div className="hmac-row">
+                    <span>Verification</span>
+                    <span className="verification">
+                        {verifyHmac(revealedResult, previousHmac ?? "") ? "Valid" : "Invalid"}
+                    </span>
+                </div>
+            </>
+        )}
+      </div>
 
       {settingsOpen && gameId && (
         <SettingsDialog
